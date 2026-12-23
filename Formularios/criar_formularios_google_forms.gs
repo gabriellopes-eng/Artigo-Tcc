@@ -46,6 +46,28 @@ var SEGMENTOS = [
 
 var FONTES = ["FACEPE", "CNPq", "CAPES", "FINEP"];
 
+// Os 4 editais que o avaliador pode escolher (lista suspensa). O titulo e o
+// mesmo que a plataforma exibe; o link abre a tela de detalhe desse edital no
+// app, que e a tela que o formulario pede para avaliar.
+var EDITAIS_AVALIACAO = [
+  {
+    titulo: "EDITAL 2/2026 - PROGRAMA BOLSA DE ATRATIVIDADE E FORMAÇÃO PARA A DOCÊNCIA - PÉ-DE-MEIA LICENCIATURAS",
+    link: "https://editaisupe.netlify.app/editais/aHR0cHM6Ly93d3cuZ292LmJyL2NhcGVzL3B0LWJyL2NlbnRyYWlzLWRlLWNvbnRldWRvL2VkaXRhaXMvMTYwMTIwMjZfRWRpdGFsXzI3NTMxMjNfU0VJXzI3NTMwMzhfRWRpdGFsXzJfMjAyNi5wZGY",
+  },
+  {
+    titulo: "EDITAL FACEPE 35/2026 PROGRAMA DE CONCESSÃO BOLSAS DE PÓS-GRADUAÇÃO (1º SEM./2027)",
+    link: "https://editaisupe.netlify.app/editais/aHR0cHM6Ly93d3cuZmFjZXBlLmJyL3dwLWNvbnRlbnQvdXBsb2Fkcy8yMDI2LzEwL0VkaXRhbF9GQUNFUEVfMzVfMjAyNl9QQlBHXzIwMjcuMS5wZGY",
+  },
+  {
+    titulo: "Chamada CNPq Nº 33/2026 - Bolsas de Produtividade do CNPq",
+    link: "https://editaisupe.netlify.app/editais/aHR0cHM6Ly93d3cuZ292LmJyL2NucHEvcHQtYnIvY2hhbWFkYXMvdG9kYXMtYXMtY2hhbWFkYXMvY2hhbWFkYXMtMjAyNi9jaGFtYWRhLW5vLTMzLTIwMjYvQ2hhbWFkYV9Qcm9kdXRpdmlkYWRlXzMzXzIwMjYucGRm",
+  },
+  {
+    titulo: "CHAMADA PÚBLICA MCTI/FINEP/FNDCT - Pesquisa Aplicada em CENTROS TEMÁTICOS 2025",
+    link: "https://editaisupe.netlify.app/editais/aHR0cHM6Ly9lZGl0YWlzdXBlLm5ldGxpZnkuYXBwL2RvY3MvMjJfMTJfMjAyNV9NaW51dGFfRWRpdGFsLnBkZg",
+  },
+];
+
 // Escala de alucinacao/invencao reutilizada em toda secao: mede se a IA
 // escreveu algo que nao esta no PDF original (o ponto central da task -
 // "nao criando respostas do nada").
@@ -118,16 +140,21 @@ function criarFormularioClassificacaoIA() {
   // --- Identificação ---
   form.addSectionHeaderItem()
     .setTitle("Identificação")
-    .setHelpText("Dados do avaliador e do edital avaliado.");
+    .setHelpText(
+      "Dados do avaliador e do edital avaliado. Para ver a tela de detalhe de cada edital no app, abra o link correspondente:\n\n" +
+      EDITAIS_AVALIACAO.map(function (e) { return "• " + e.titulo + "\n" + e.link; }).join("\n\n")
+    );
 
   form.addTextItem().setTitle("Nome do avaliador").setRequired(true);
   form.addDateItem().setTitle("Data da avaliação").setRequired(true);
-  form.addTextItem().setTitle("Título do edital avaliado").setRequired(true);
+  form.addListItem()
+    .setTitle("Título do edital avaliado")
+    .setChoiceValues(EDITAIS_AVALIACAO.map(function (e) { return e.titulo; }))
+    .setRequired(true);
   form.addMultipleChoiceItem()
     .setTitle("Fonte do edital")
     .setChoiceValues(FONTES)
     .setRequired(true);
-  form.addTextItem().setTitle("Link/URL do PDF original do edital").setRequired(false);
 
   // --- Seção 1: Órgão + Prazo final de submissão ---
   form.addSectionHeaderItem()
@@ -341,4 +368,83 @@ function criarFormularioHipotese1() {
     .setRequired(false);
 
   return form;
+}
+
+
+/**
+ * AJUSTE DO FORMULARIO JA EXISTENTE (sem criar um novo).
+ *
+ * Como usar: abra o formulario PROPEGI no Google Forms > menu de tres pontos >
+ * "Editor de scripts" (ou cole este arquivo em script.google.com), selecione a
+ * funcao `ajustarFormulariosExistentes` e clique em Executar (autorize quando
+ * pedir). O script procura a pergunta "Título do edital avaliado" em cada
+ * formulario da lista; quem nao tiver essa pergunta (ex.: o de percepcao sobre
+ * direcionamento) e ignorado sem alteracao.
+ *
+ * O que faz, no formulario que tiver a pergunta:
+ *   1. Troca "Título do edital avaliado" (texto) por lista suspensa com os 4
+ *      editais de EDITAIS_AVALIACAO, na mesma posicao e obrigatoria.
+ *   2. Exclui a pergunta "Link/URL do PDF original do edital".
+ *   3. Atualiza o texto de ajuda da secao "Identificação" com os 4 links do app.
+ * Rodar de novo e seguro: se a pergunta ja for lista, so reaplica as opcoes.
+ */
+var FORMULARIOS_EXISTENTES = [
+  "1XIlTUdpfmwgyBWw1BvPWrPrDj1djvf5-KCJkU_mV_no", // classificacao IA (PROPEGI)
+  "1jha0NJpKkv2-AgUwrhluWpkmiHrlmWt7MchnaQ1OG38", // percepcao H1 (ignorado: nao tem a pergunta)
+];
+
+function ajustarFormulariosExistentes() {
+  FORMULARIOS_EXISTENTES.forEach(function (id) {
+    var form = FormApp.openById(id);
+    var resumo = ajustarFormulario_(form);
+    Logger.log(form.getTitle() + " -> " + resumo);
+  });
+}
+
+function ajustarFormulario_(form) {
+  var itens = form.getItems();
+  var titulos = EDITAIS_AVALIACAO.map(function (e) { return e.titulo; });
+  var alvo = null;
+  var link = null;
+  var identificacao = null;
+
+  itens.forEach(function (item) {
+    var t = item.getTitle();
+    if (t === "Título do edital avaliado") alvo = item;
+    if (t === "Link/URL do PDF original do edital") link = item;
+    if (t === "Identificação" && item.getType() === FormApp.ItemType.SECTION_HEADER) identificacao = item;
+  });
+
+  if (!alvo) return "sem a pergunta 'Título do edital avaliado': ignorado";
+
+  var feito = [];
+
+  if (alvo.getType() === FormApp.ItemType.LIST) {
+    alvo.asListItem().setChoiceValues(titulos).setRequired(true);
+    feito.push("opcoes da lista atualizadas");
+  } else {
+    var posicao = alvo.getIndex();
+    var lista = form.addListItem()
+      .setTitle("Título do edital avaliado")
+      .setChoiceValues(titulos)
+      .setRequired(true);
+    form.moveItem(lista.getIndex(), posicao);
+    form.deleteItem(alvo);
+    feito.push("titulo virou lista suspensa");
+  }
+
+  if (link) {
+    form.deleteItem(link);
+    feito.push("campo de link removido");
+  }
+
+  if (identificacao) {
+    identificacao.asSectionHeaderItem().setHelpText(
+      "Dados do avaliador e do edital avaliado. Para ver a tela de detalhe de cada edital no app, abra o link correspondente:\n\n" +
+      EDITAIS_AVALIACAO.map(function (e) { return "• " + e.titulo + "\n" + e.link; }).join("\n\n")
+    );
+    feito.push("ajuda da secao Identificacao atualizada");
+  }
+
+  return feito.join("; ");
 }
