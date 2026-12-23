@@ -448,3 +448,181 @@ function ajustarFormulario_(form) {
 
   return feito.join("; ");
 }
+
+
+/**
+ * ============================================================
+ * FORMULARIO 3: Usabilidade / intuitividade da plataforma
+ * ============================================================
+ * Card do board: "Criar forms de avaliacao de usabilidade/intuitividade da
+ * plataforma". Cria SO este formulario (nao recria os dois anteriores).
+ *
+ * Como usar: selecione `criarFormularioUsabilidadeApenas` e clique em Executar;
+ * os links de editar e de responder aparecem no Registro de execucao.
+ *
+ * Estrutura:
+ *   1. Perfil (vinculo, experiencia previa, dispositivo).
+ *   2. Tarefas no site (intuitividade): para cada tarefa, o avaliador diz se
+ *      conseguiu concluir (sozinho / com dificuldade / nao) e o quao facil foi
+ *      (escala 1-5, no estilo da "Single Ease Question").
+ *   3. SUS (System Usability Scale), questionario padrao de 10 itens. Pontuacao:
+ *      itens impares = resposta - 1; itens pares = 5 - resposta; soma x 2,5
+ *      (0 a 100; acima de ~68 e considerado acima da media).
+ *   4. Clareza da interface (afirmacoes Likert especificas desta plataforma).
+ *   5. Perguntas abertas.
+ */
+var SITE_URL = "https://editaisupe.netlify.app/";
+
+function criarFormularioUsabilidadeApenas() {
+  var f = criarFormularioUsabilidade();
+  Logger.log("=== Formulário 3: Usabilidade / Intuitividade da Plataforma ===");
+  Logger.log("Editar: " + f.getEditUrl());
+  Logger.log("Responder: " + f.getPublishedUrl());
+}
+
+function criarFormularioUsabilidade() {
+  var form = FormApp.create("IAUPE Analyzer - Avaliação de Usabilidade e Intuitividade da Plataforma");
+  form.setDescription(
+    "Esta pesquisa avalia o quanto a plataforma IAUPE Analyzer (monitoramento de editais de fomento) é " +
+    "fácil de usar e intuitiva. Você vai executar algumas tarefas no site e depois responder perguntas " +
+    "sobre a experiência. Não é um teste sobre você: se algo for difícil, o problema é da plataforma, e " +
+    "é exatamente isso que queremos descobrir. Leva cerca de 10 a 15 minutos.\n\n" +
+    "Abra o site em outra aba antes de começar: " + SITE_URL
+  );
+  form.setCollectEmail(false);
+  form.setShowLinkToRespondAgain(false);
+
+  var likert = ["1 - Discordo totalmente", "2 - Discordo", "3 - Neutro", "4 - Concordo", "5 - Concordo totalmente"];
+
+  // --- 1. Perfil ---
+  form.addSectionHeaderItem().setTitle("Seu perfil");
+  form.addTextItem().setTitle("Nome (opcional)").setRequired(false);
+  form.addMultipleChoiceItem()
+    .setTitle("Qual seu vínculo institucional?")
+    .setChoiceValues(["Docente", "Coordenador(a) de grupo de pesquisa", "Gestor(a)/Departamento", "Pesquisador(a) discente", "Outro"])
+    .setRequired(true);
+  form.addMultipleChoiceItem()
+    .setTitle("Você já usou a plataforma IAUPE Analyzer antes desta avaliação?")
+    .setChoiceValues(["Nunca", "Já vi, mas usei pouco", "Uso com frequência"])
+    .setRequired(true);
+  form.addMultipleChoiceItem()
+    .setTitle("Qual a sua experiência em buscar editais de fomento (FACEPE, CNPq, CAPES, FINEP) nos portais das agências?")
+    .setChoiceValues(["Nenhuma", "Pouca", "Moderada", "Muita"])
+    .setRequired(true);
+  form.addMultipleChoiceItem()
+    .setTitle("Em que dispositivo você fez esta avaliação?")
+    .setChoiceValues(["Computador", "Celular", "Tablet"])
+    .setRequired(true);
+
+  // --- 2. Tarefas ---
+  form.addSectionHeaderItem()
+    .setTitle("Tarefas no site")
+    .setHelpText(
+      "Abra " + SITE_URL + " e execute cada tarefa abaixo, na ordem, SEM pedir ajuda a ninguém. " +
+      "Depois de cada uma, responda se conseguiu e quão fácil foi. Se desistir de uma tarefa, marque " +
+      "que não conseguiu e siga para a próxima."
+    );
+
+  var tarefas = [
+    {
+      nome: "Tarefa 1 - Filtrar por fonte",
+      texto: "Na lista de editais, mostre apenas os editais do CNPq.",
+    },
+    {
+      nome: "Tarefa 2 - Buscar por título",
+      texto: "Use a busca para encontrar um edital pelo título (por exemplo, digite \"Produtividade\" ou \"FACEPE\").",
+    },
+    {
+      nome: "Tarefa 3 - Ver os detalhes",
+      texto: "Abra a página de detalhes de qualquer edital e encontre o prazo final de submissão.",
+    },
+    {
+      nome: "Tarefa 4 - Marcar interesse",
+      texto: "Marque um edital como interesse (estrela), informando seu e-mail quando o site pedir. " +
+             "Atenção: você pode receber lembretes de prazo nesse e-mail; ao terminar, desmarque a estrela se não quiser recebê-los.",
+    },
+    {
+      nome: "Tarefa 5 - Ver só os seus interesses",
+      texto: "Mostre apenas os editais que você marcou como interesse.",
+    },
+    {
+      nome: "Tarefa 6 - Abrir o edital original",
+      texto: "A partir de um edital, abra o PDF/página original publicado pela agência.",
+    },
+  ];
+
+  tarefas.forEach(function (t) {
+    form.addSectionHeaderItem().setTitle(t.nome).setHelpText(t.texto);
+    form.addMultipleChoiceItem()
+      .setTitle(t.nome + ": você conseguiu concluir?")
+      .setChoiceValues(["Sim, sem dificuldade", "Sim, mas com dificuldade", "Não consegui"])
+      .setRequired(true);
+    form.addScaleItem()
+      .setTitle(t.nome + ": no geral, quão fácil foi?")
+      .setBounds(1, 5)
+      .setLabels("1 = Muito difícil", "5 = Muito fácil")
+      .setRequired(true);
+  });
+
+  form.addParagraphTextItem()
+    .setTitle("Em qual tarefa você mais hesitou ou se confundiu, e o que você esperava encontrar? (opcional)")
+    .setRequired(false);
+
+  // --- 3. SUS ---
+  form.addSectionHeaderItem()
+    .setTitle("Sua opinião sobre o sistema")
+    .setHelpText("Pensando na sua experiência com a plataforma, indique o quanto você concorda com cada afirmação.");
+
+  var sus = [
+    "Acho que gostaria de usar este sistema com frequência.",
+    "Achei o sistema desnecessariamente complexo.",
+    "Achei o sistema fácil de usar.",
+    "Acho que precisaria de ajuda de uma pessoa com conhecimentos técnicos para usar o sistema.",
+    "Achei as várias funções do sistema bem integradas.",
+    "Achei que o sistema apresenta muita inconsistência.",
+    "Imagino que as pessoas aprenderão como usar este sistema rapidamente.",
+    "Achei o sistema atrapalhado de usar.",
+    "Senti-me confiante ao usar o sistema.",
+    "Precisei aprender várias coisas novas antes de conseguir usar o sistema.",
+  ];
+  sus.forEach(function (afirmacao, i) {
+    form.addMultipleChoiceItem()
+      .setTitle("SUS " + (i + 1) + ". " + afirmacao)
+      .setChoiceValues(likert)
+      .setRequired(true);
+  });
+
+  // --- 4. Clareza da interface ---
+  form.addSectionHeaderItem()
+    .setTitle("Clareza da interface")
+    .setHelpText("Afirmações sobre partes específicas da plataforma.");
+
+  var clareza = [
+    "Os textos e rótulos dos botões e filtros foram claros para mim.",
+    "Entendi o que a estrela (marcar interesse) faz sem precisar de explicação.",
+    "O cartão de cada edital, na lista, traz informação suficiente para eu decidir se vale abrir.",
+    "A página de detalhes organizou bem as informações do edital (prazo, público-alvo, cronograma etc.).",
+    "Foi fácil localizar prazos e datas importantes.",
+    "Eu confio nas informações exibidas, porque consigo conferir com o documento original.",
+  ];
+  clareza.forEach(function (afirmacao) {
+    form.addMultipleChoiceItem()
+      .setTitle(afirmacao)
+      .setChoiceValues(likert)
+      .setRequired(true);
+  });
+
+  // --- 5. Abertas ---
+  form.addSectionHeaderItem().setTitle("Comentários");
+  form.addParagraphTextItem()
+    .setTitle("O que você mais gostou na plataforma?")
+    .setRequired(false);
+  form.addParagraphTextItem()
+    .setTitle("O que mais atrapalhou ou o que você mudaria?")
+    .setRequired(false);
+  form.addParagraphTextItem()
+    .setTitle("Você encontrou algum erro, tela quebrada ou comportamento estranho? Descreva (opcional).")
+    .setRequired(false);
+
+  return form;
+}
